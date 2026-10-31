@@ -272,7 +272,7 @@ async def _atender_boton(query, context: ContextTypes.DEFAULT_TYPE):
         try:
             df = context.bot_data["df"]
             top, total_sorteos, total_nums = await asyncio.to_thread(
-                b2b3_frecuentes_fecha, df, fecha, todos=es_hoy
+                b2b3_frecuentes_fecha, df, fecha
             )
             b1s = set() if es_hoy else await asyncio.to_thread(b1s_de_fecha, df, fecha)
             texto = formatear_b2b3_fecha(
@@ -509,7 +509,7 @@ def formatear_b2b3_freq(top10):
 def formatear_b2b3_fecha(top10, fecha, total_sorteos, total_nums, es_hoy, b1s=None):
     if es_hoy:
         titulo = f"\U0001f50d *B2/B3 QUE YA SALIERON HOY ({fecha.strftime('%d/%m/%Y')})*"
-        detalle = "Solo sorteos de hoy ya publicados"
+        detalle = "Top 10 mas repetidos (solo sorteos de hoy ya publicados)"
     else:
         titulo = f"\U0001f50d *B2/B3 DE AYER ({fecha.strftime('%d/%m/%Y')})*"
         detalle = "Top 10 mas repetidos (solo B2 y B3; B1 excluido)"
