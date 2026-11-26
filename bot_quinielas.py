@@ -11,6 +11,7 @@ Uso:
 import logging
 import asyncio
 import secrets
+from collections import defaultdict
 from datetime import timedelta
 import os
 import sys
@@ -20,6 +21,8 @@ from telegram.error import BadRequest
 from telegram.ext import Application, CommandHandler, CallbackQueryHandler, MessageHandler, filters, ContextTypes, ConversationHandler
 
 from analisis_quinielas import cargar_datos, construir_indices, inverso, scrapear_hoy, predecir_b1, cargar_secuencias, precomputar_cache_anguila, predecir_anguila_auto, predecir_loteria_secuencia, buscar_loterias, metodo_super_kino, b2b3_frecuentes_fecha, b1s_de_fecha, super_pale_dia, super_pale_dia_como_hoy, super_pale_pares, hoy_dr, actualizar_kino, guardar_prediccion_kino, aciertos_prediccion_ayer, cruzar_secuencias_lotseq, b1_ayer_loteria, transformar_reverso, actualizar_powerball, predecir_powerball_desde_ultimo
+
+from analisis_quinielas import analizar_decenas
 
 logging.basicConfig(format="%(asctime)s - %(name)s - %(levelname)s - %(message)s", level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -201,7 +204,7 @@ async def _atender_boton(query, context: ContextTypes.DEFAULT_TYPE):
             if n_kino:
                 logger.info("Kino TV: %d sorteos nuevos", n_kino)
         except Exception:
-            pass
+            logger.exception("Kino TV: no se pudo actualizar los datos")
         await _editar(query, "\U0001f3c6 Generando combinaciones Super Kino TV...")
         combo1, combo2, combo3, total, f1, f2 = await asyncio.to_thread(metodo_super_kino)
         try:
@@ -300,7 +303,7 @@ async def _atender_boton(query, context: ContextTypes.DEFAULT_TYPE):
             texto = formatear_anguila_auto(counter_a, counter_b, b1_actual, tag_actual, tag_sig, total_a, total_b)
         except Exception as e:
             logger.error("Error en ANGUILA: %s", e, exc_info=True)
-            texto = "Error interno en ANGUILA: %s\n\nIntenta mas tarde." % str(e)
+            texto = "Ocurrio un error en ANGUILA.\n\nIntenta mas tarde."
         await _editar(query, texto, parse_mode="Markdown", reply_markup=teclado_principal())
         return METHOD
     elif query.data == "super_pale_menu":
@@ -318,7 +321,7 @@ async def _atender_boton(query, context: ContextTypes.DEFAULT_TYPE):
             texto = formatear_super_pale(contador, fecha, total)
         except Exception as e:
             logger.error("Error en SUPER PALE HOY: %s", e, exc_info=True)
-            texto = "Error interno en SUPER PALE HOY: %s\n\nIntenta mas tarde." % str(e)
+            texto = "Ocurrio un error en SUPER PALE HOY.\n\nIntenta mas tarde."
         await _editar(query, texto, parse_mode="Markdown", reply_markup=teclado_principal())
         return METHOD
     elif query.data == "super_pale_manana":
@@ -333,7 +336,7 @@ async def _atender_boton(query, context: ContextTypes.DEFAULT_TYPE):
             texto = formatear_super_pale(contador, fecha, total, etiqueta="MAÑANA")
         except Exception as e:
             logger.error("Error en SUPER PALE DE MAÑANA: %s", e, exc_info=True)
-            texto = "Error interno en SUPER PALE DE MAÑANA: %s\n\nIntenta mas tarde." % str(e)
+            texto = "Ocurrio un error en SUPER PALE DE MAÑANA.\n\nIntenta mas tarde."
         await _editar(query, texto, parse_mode="Markdown", reply_markup=teclado_principal())
         return METHOD
     elif query.data == "loteria":
@@ -405,7 +408,7 @@ async def _secuencias_lotseq(nombre, context):
         return formatear_secuencias_v2(nombre, cruzados, b1_ayer, ultimo, ultima_fecha)
     except Exception as e:
         logger.error("Error en SECUENCIAS x LOTSEQ: %s", e, exc_info=True)
-        return f"Error interno: {e}\n\nIntenta mas tarde."
+        return "Ocurrio un error en SECUENCIAS x LOTSEQ.\n\nIntenta mas tarde."
 
 async def loteria_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
     raw = update.message.text.strip()
@@ -919,7 +922,9 @@ def main():
     iniciar_refresh_periodico(app)
 
     conv = ConversationHandler(
-        entry_points=[CommandHandler("start", start), CommandHandler("menu", menu_command), CommandHandler("cancelar", cancelar), MessageHandler(filters.TEXT & ~filters.COMMAND, start)],
+        # CallbackQueryHandler como entry point: los botones de mensajes viejos siguen
+        # funcionando despues de un reinicio/redeploy (el estado de la conversacion se pierde).
+        entry_points=[CommandHandler("start", start), CommandHandler("menu", menu_command), CommandHandler("cancelar", cancelar), CallbackQueryHandler(metodo_handler), MessageHandler(filters.TEXT & ~filters.COMMAND, start)],
         states={
             METHOD: [CallbackQueryHandler(metodo_handler), MessageHandler(filters.TEXT & ~filters.COMMAND, start)],
             NUMBERS: [MessageHandler(filters.TEXT & ~filters.COMMAND, numeros_handler), CallbackQueryHandler(metodo_handler)],

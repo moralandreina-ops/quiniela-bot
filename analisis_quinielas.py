@@ -1237,7 +1237,7 @@ def metodo_super_kino():
     _script_dir_local = os.path.dirname(os.path.abspath(__file__))
     csv_path = os.path.join(_script_dir_local, "kino_tv_results.csv")
     if not os.path.exists(csv_path):
-        return [], [], 0, None, None
+        return [], [], [], 0, None, None
 
     data = {}
     with open(csv_path, "r", encoding="utf-8") as f:
@@ -1249,7 +1249,7 @@ def metodo_super_kino():
             data[d] = nums
 
     if not data:
-        return [], [], 0, None, None
+        return [], [], [], 0, None, None
 
     sorted_dates = sorted(data.keys())
 
