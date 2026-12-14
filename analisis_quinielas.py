@@ -490,6 +490,68 @@ def cruzar_secuencias_lotseq(secuencias, b1s_hoy, prediccion):
                     cruzados.add(min(n, inverso(n)))
     return sorted(cruzados)
 
+
+def cruzar_secuencias_loteria(loteria, df, b1_a_fechas):
+    """Cruza SUPER PALE HOY/MAÑANA, PREDICCION MANUAL (ultimo B1), B2/B3 AYER y LOTSEQ.
+    Devuelve top 5 numeros que mas se repiten entre fuentes (por inverso)."""
+    fuentes = []  # lista de [(num, peso), ...]
+
+    # SUPER PALE HOY (numeros de los 10 pares)
+    contador, _, _ = super_pale_dia_como_hoy(df)
+    if contador:
+        pares = super_pale_pares(contador, 10)
+        nums = {}
+        for a, b in pares:
+            for n in (a, b):
+                nums[n] = max(nums.get(n, 0), int(contador.get(n, 0)))
+        fuentes.append(list(nums.items()))
+
+    # SUPER PALE MAÑANA (numeros de los 10 pares)
+    manana = hoy_dr() + timedelta(days=1)
+    contador2, _, _ = super_pale_dia(df, manana)
+    if contador2:
+        pares2 = super_pale_pares(contador2, 10)
+        nums2 = {}
+        for a, b in pares2:
+            for n in (a, b):
+                nums2[n] = max(nums2.get(n, 0), int(contador2.get(n, 0)))
+        fuentes.append(list(nums2.items()))
+
+    # LOTSEQ
+    prediccion, ultimo, ultima_fecha, total = predecir_loteria_secuencia(loteria, df)
+    if prediccion:
+        fuentes.append([(int(n), int(c)) for n, c in prediccion])
+
+    # PREDICCION MANUAL (solo B1s) usando ultimo B1 de la loteria
+    if ultimo is not None:
+        contador_b1, _, _, _ = predecir_b1([int(ultimo)], b1_a_fechas, df)
+        if contador_b1:
+            top_b1 = contador_b1.most_common(10)
+            fuentes.append([(int(n), int(c)) for n, c in top_b1])
+
+    # B2/B3 DE AYER
+    top10_b2b3, _ayer = repeticiones_2da_3ra_ayer(df)
+    if top10_b2b3:
+        fuentes.append([(int(n), int(c)) for n, c in top10_b2b3])
+
+    # Cruzar por inverso (clave = min(n, inverso(n)))
+    score = {}
+    for items in fuentes:
+        vistos = set()
+        for n, peso in items:
+            k = min(int(n), inverso(int(n)))
+            if k in vistos:
+                continue
+            vistos.add(k)
+            if k not in score:
+                score[k] = {"sources": 0, "peso": 0}
+            score[k]["sources"] += 1
+            score[k]["peso"] += int(peso)
+
+    ranking = sorted(score.items(), key=lambda x: (-x[1]["sources"], -x[1]["peso"], x[0]))
+    top5 = [n for n, _ in ranking[:5]]
+    return top5, ultimo, ultima_fecha
+
 def numeros_atrasados(df, dias=7):
     desde = hoy_dr() - timedelta(days=dias)
     df_filtrado = df[df["fecha"] >= desde]

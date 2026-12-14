@@ -20,7 +20,7 @@ from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.error import BadRequest
 from telegram.ext import Application, CommandHandler, CallbackQueryHandler, MessageHandler, filters, ContextTypes, ConversationHandler
 
-from analisis_quinielas import cargar_datos, construir_indices, inverso, scrapear_hoy, predecir_b1, cargar_secuencias, precomputar_cache_anguila, predecir_anguila_auto, predecir_loteria_secuencia, buscar_loterias, metodo_super_kino, b2b3_frecuentes_fecha, b1s_de_fecha, super_pale_dia, super_pale_dia_como_hoy, super_pale_pares, hoy_dr, actualizar_kino, guardar_prediccion_kino, aciertos_prediccion_ayer, cruzar_secuencias_lotseq, b1_ayer_loteria, transformar_reverso, actualizar_powerball, predecir_powerball_desde_ultimo
+from analisis_quinielas import cargar_datos, construir_indices, inverso, scrapear_hoy, predecir_b1, cargar_secuencias, precomputar_cache_anguila, predecir_anguila_auto, predecir_loteria_secuencia, buscar_loterias, metodo_super_kino, b2b3_frecuentes_fecha, b1s_de_fecha, super_pale_dia, super_pale_dia_como_hoy, super_pale_pares, hoy_dr, actualizar_kino, guardar_prediccion_kino, aciertos_prediccion_ayer, cruzar_secuencias_lotseq, cruzar_secuencias_loteria, b1_ayer_loteria, transformar_reverso, actualizar_powerball, predecir_powerball_desde_ultimo
 
 from analisis_quinielas import analizar_decenas
 
@@ -41,7 +41,7 @@ def teclado_principal():
         [InlineKeyboardButton("\U0001f41d ANGUILA SIGUIENTE HORA", callback_data="anguila")],
         [InlineKeyboardButton("\U0001f9e7 SUPER PALE HOY / MAÑANA", callback_data="super_pale_menu")],
         [InlineKeyboardButton("\U0001f3e0 SELECCIONAR LOTERIA", callback_data="loteria")],
-        [InlineKeyboardButton("\U0001f3af SECUENCIAS x LOTSEQ", callback_data="secuencias")],
+        [InlineKeyboardButton("\U0001f3af SECUENCIAS", callback_data="secuencias")],
         [InlineKeyboardButton("\U0001f3c6 SUPER KINO", callback_data="super_kino")],
         [InlineKeyboardButton("POWERBALL", callback_data="powerball")],
     ])
@@ -254,7 +254,7 @@ async def _atender_boton(query, context: ContextTypes.DEFAULT_TYPE):
         )
         return METHOD
     elif query.data == "secuencias":
-        await _editar(query, "Escribe el nombre de la loteria que quieres cruzar con las secuencias:\n\nEj: *La Primera Noche*, *Loteka*, *New York Tarde*, *Leidsa*, *Real*, *Gana Mas*, *Anguilla 9AM*...\n\nTambien puedes buscar por palabra clave: *primera*, *noche*, *anguilla*, *leidsa*, *quemaito*, etc.", reply_markup=ATRAS, parse_mode="Markdown")
+        await _editar(query, "Escribe el nombre de la loteria para SECUENCIAS:\n\nEj: *La Primera Noche*, *Loteka*, *New York Tarde*, *Leidsa*, *Real*, *Gana Mas*, *Anguilla 9AM*...\n\nTambien puedes buscar por palabra clave: *primera*, *noche*, *anguilla*, *leidsa*, *quemaito*, etc.", reply_markup=ATRAS, parse_mode="Markdown")
         return LOTERIA
     elif query.data == "b2b3_menu":
         await _editar(
@@ -389,26 +389,17 @@ async def numeros_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 async def _secuencias_lotseq(nombre, context):
     try:
-        secuencias = await asyncio.to_thread(cargar_secuencias, RUTA_SECUENCIAS)
-        if not secuencias:
-            return "No hay secuencias cargadas en el archivo."
-
-        b1s_hoy = await asyncio.to_thread(scrapear_hoy)
-        if not b1s_hoy:
-            return "No se pudieron obtener los B1 de hoy.\n\nIntenta mas tarde."
-
         df = context.bot_data["df"]
-        resultado = await asyncio.to_thread(predecir_loteria_secuencia, nombre, df)
-        prediccion, ultimo, ultima_fecha, total = resultado
-        if prediccion is None:
-            return f"No hay suficientes datos historicos para {nombre}."
-
-        cruzados = await asyncio.to_thread(cruzar_secuencias_lotseq, secuencias, b1s_hoy, prediccion)
-        b1_ayer = await asyncio.to_thread(b1_ayer_loteria, nombre, df)
-        return formatear_secuencias_v2(nombre, cruzados, b1_ayer, ultimo, ultima_fecha)
+        b1_a_fechas = context.bot_data["b1_a_fechas"]
+        top5, ultimo, ultima_fecha = await asyncio.to_thread(
+            cruzar_secuencias_loteria, nombre, df, b1_a_fechas
+        )
+        if not top5:
+            return f"No hay suficientes datos para cruzar metodos en {nombre}."
+        return formatear_secuencias_v2(nombre, top5, ultimo, ultima_fecha)
     except Exception as e:
-        logger.error("Error en SECUENCIAS x LOTSEQ: %s", e, exc_info=True)
-        return "Ocurrio un error en SECUENCIAS x LOTSEQ.\n\nIntenta mas tarde."
+        logger.error("Error en SECUENCIAS: %s", e, exc_info=True)
+        return "Ocurrio un error en SECUENCIAS.\n\nIntenta mas tarde."
 
 async def loteria_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
     raw = update.message.text.strip()
@@ -617,25 +608,19 @@ def formatear_decenas(numeros):
         lineas.append("")
     return "\n".join(lineas)
 
-def formatear_secuencias_v2(nombre, cruzados, b1_ayer, ultimo, ultima_fecha):
-    lineas = ["\U0001f3af *SECUENCIAS x LOTSEQ*", ""]
+def formatear_secuencias_v2(nombre, top5, ultimo, ultima_fecha):
+    lineas = ["\U0001f3af *SECUENCIAS*", ""]
     lineas.append(f"\U0001f3e0 *{nombre}*")
-    lineas.append(f"\U0001f4c5 Ultimo B1: {ultimo:02d} ({ultima_fecha})")
+    if ultimo is not None and ultima_fecha is not None:
+        lineas.append(f"\U0001f4c5 Ultimo B1: {ultimo:02d} ({ultima_fecha})")
     lineas.append("")
 
-    if cruzados:
-        lineas.append("\U0001f4af *B1s que coinciden (secuencias vs LOTSEQ):*")
-        nums = " ".join(f"{n:02d}" for n in cruzados)
+    if top5:
+        lineas.append("*Top 5 numeros (mas repetidos en el cruce):*")
+        nums = "  ".join(f"{n:02d}" for n in top5)
         lineas.append(f"`{nums}`")
     else:
-        lineas.append("Sin coincidencias entre las secuencias (2+ aciertos hoy) y el pool LOTSEQ.")
-    lineas.append("")
-
-    if b1_ayer is not None:
-        rev = transformar_reverso(b1_ayer)
-        lineas.append(f"\U0001f519 *REVERSO*: B1 ayer={b1_ayer:02d} -> `{rev:02d}`  (1=6,2=7,3=8,4=9,5=0)")
-    else:
-        lineas.append("No hay B1 de ayer para calcular el REVERSO.")
+        lineas.append("No hubo coincidencias suficientes para mostrar 5 numeros.")
 
     return "\n".join(lineas)
 
