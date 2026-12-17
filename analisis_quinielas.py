@@ -493,7 +493,7 @@ def cruzar_secuencias_lotseq(secuencias, b1s_hoy, prediccion):
 
 def cruzar_secuencias_loteria(loteria, df, b1_a_fechas):
     """Cruza SUPER PALE HOY/MAÑANA, PREDICCION MANUAL (ultimo B1), B2/B3 AYER y LOTSEQ.
-    Devuelve top 5 numeros que mas se repiten entre fuentes (por inverso)."""
+    Devuelve top 10 numeros que mas se repiten entre fuentes (por inverso)."""
     fuentes = []  # lista de [(num, peso), ...]
 
     # SUPER PALE HOY (numeros de los 10 pares)
@@ -549,8 +549,8 @@ def cruzar_secuencias_loteria(loteria, df, b1_a_fechas):
             score[k]["peso"] += int(peso)
 
     ranking = sorted(score.items(), key=lambda x: (-x[1]["sources"], -x[1]["peso"], x[0]))
-    top5 = [n for n, _ in ranking[:5]]
-    return top5, ultimo, ultima_fecha
+    top10 = [n for n, _ in ranking[:10]]
+    return top10, ultimo, ultima_fecha
 
 def numeros_atrasados(df, dias=7):
     desde = hoy_dr() - timedelta(days=dias)

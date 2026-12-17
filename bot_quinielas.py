@@ -391,12 +391,12 @@ async def _secuencias_lotseq(nombre, context):
     try:
         df = context.bot_data["df"]
         b1_a_fechas = context.bot_data["b1_a_fechas"]
-        top5, ultimo, ultima_fecha = await asyncio.to_thread(
+        top10, ultimo, ultima_fecha = await asyncio.to_thread(
             cruzar_secuencias_loteria, nombre, df, b1_a_fechas
         )
-        if not top5:
+        if not top10:
             return f"No hay suficientes datos para cruzar metodos en {nombre}."
-        return formatear_secuencias_v2(nombre, top5, ultimo, ultima_fecha)
+        return formatear_secuencias_v2(nombre, top10, ultimo, ultima_fecha)
     except Exception as e:
         logger.error("Error en SECUENCIAS: %s", e, exc_info=True)
         return "Ocurrio un error en SECUENCIAS.\n\nIntenta mas tarde."
@@ -608,19 +608,19 @@ def formatear_decenas(numeros):
         lineas.append("")
     return "\n".join(lineas)
 
-def formatear_secuencias_v2(nombre, top5, ultimo, ultima_fecha):
+def formatear_secuencias_v2(nombre, top10, ultimo, ultima_fecha):
     lineas = ["\U0001f3af *SECUENCIAS*", ""]
     lineas.append(f"\U0001f3e0 *{nombre}*")
     if ultimo is not None and ultima_fecha is not None:
         lineas.append(f"\U0001f4c5 Ultimo B1: {ultimo:02d} ({ultima_fecha})")
     lineas.append("")
 
-    if top5:
-        lineas.append("*Top 5 numeros (mas repetidos en el cruce):*")
-        nums = "  ".join(f"{n:02d}" for n in top5)
+    if top10:
+        lineas.append("*Top 10 numeros (mas repetidos en el cruce):*")
+        nums = "  ".join(f"{n:02d}" for n in top10)
         lineas.append(f"`{nums}`")
     else:
-        lineas.append("No hubo coincidencias suficientes para mostrar 5 numeros.")
+        lineas.append("No hubo coincidencias suficientes para mostrar 10 numeros.")
 
     return "\n".join(lineas)
 
